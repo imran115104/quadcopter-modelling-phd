@@ -1,0 +1,103 @@
+# ==============================================================================
+# MATLAB & Simulink
+# ==============================================================================
+# Autosave and backup files
+*.asv
+*.m~
+*.mlx~
+*.autosave
+*.slx.autosave
+*.mdl.autosave
+*.slx.r20*
+*.mdl.r20*
+
+# Compiled MEX, P-code, and Coder outputs
+*.mex*
+*.p
+codegen/
+slprj/
+sfprj/
+*.slxc
+slcov_output/
+
+# Large binary workspace dumps (keep explicit test fixtures if added)
+*.mat
+!tests/**/*.mat
+
+# Crash dumps, logs, and MATLAB project caches
+matlab_crash_dump.*
+java.log.*
+*.diary
+.SimulinkProject/
+resources/project/EEtUlUb-dLAdf0KpMVivaUlztwA/
+
+# ==============================================================================
+# LaTeX (Poster, Papers, Technical Notes)
+# ==============================================================================
+# Core auxiliary and build files
+*.aux
+*.lof
+*.log
+*.lot
+*.fls
+*.out
+*.toc
+*.fmt
+*.fot
+*.cb
+*.cb2
+.*.lb
+*.dvi
+*.xdv
+*.fdb_latexmk
+*.synctex
+*.synctex.gz
+*.synctex(busy)
+*.pdfsync
+
+# Bibliography and citation files
+*.bbl
+*.bcf
+*.blg
+*-blx.aux
+*-blx.bib
+*.run.xml
+
+# Beamer, Glossaries, Indices, and Packages
+*.nav
+*.pre
+*.snm
+*.vrb
+*.acn
+*.acr
+*.alg
+*.glg
+*.glo
+*.gls
+*.glsdefs
+*.ist
+*.idx
+*.ilg
+*.ind
+*.loa
+*.thm
+*.tdo
+*.xdy
+*.lol
+*.pyg
+_minted*/
+auto/
+
+# ==============================================================================
+# OS, Editors, and Temporary Files
+# ==============================================================================
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+*.tmp
+*.bak
+.vscode/
+.idea/
