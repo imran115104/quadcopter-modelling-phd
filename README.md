@@ -69,7 +69,7 @@ quadcopter-modelling-phd/
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/imran115104hub/quadcopter-modelling-phd.git
+   git clone https://github.com/imran115104/quadcopter-modelling-phd.git
    cd quadcopter-modelling-phd
    ```
 2. **Open in MATLAB:**
@@ -86,7 +86,7 @@ quadcopter-modelling-phd/
 
 **Muhammad Imran Quraish**
 
-- GitHub: [https://github.com/imran115104hub](https://github.com/imran115104hub)
+- GitHub: [https://github.com/imran115104](https://github.com/imran115104)
 - LinkedIn: [https://www.linkedin.com/in/muhammad-imran-quraish/](https://www.linkedin.com/in/muhammad-imran-quraish/)
 
 ---
