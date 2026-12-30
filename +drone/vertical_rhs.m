@@ -9,14 +9,15 @@ function [x_dot, y, aux] = vertical_rhs(x, T, d_z, p, opts)
 %   optional tilt angles and variable-mass (Meshchersky) terms:
 %       phi     - Roll angle [rad] (default: 0)
 %       theta   - Pitch angle [rad] (default: 0)
+%       psi     - Yaw angle [rad] (default: 0)
 %       m_dot   - Mass rate of change dm/dt [kg/s] (default: 0)
 %       v_rel_z - Relative exhaust/payload ejection velocity in z [m/s] (default: 0)
 %
 %   Outputs:
 %       x_dot - State derivative [v_z; a_z] (2x1)
 %       y     - Measured altitude output z (scalar)
-%       aux   - Diagnostic struct containing F_net, b, T_hover_tilt, A, B,
-%               C, D, sys, C_mat, O_mat, and det_C.
+%       aux   - Diagnostic struct containing F_net, b, T_hover_tilt, R_BI,
+%               A, B, C, D, sys, C_mat, O_mat, and det_C.
 
 arguments
     x (2,1) double {mustBeReal, mustBeFinite}
@@ -25,11 +26,30 @@ arguments
     p (1,1) struct
     opts.phi (1,1) double {mustBeReal, mustBeFinite} = 0
     opts.theta (1,1) double {mustBeReal, mustBeFinite} = 0
+    opts.psi (1,1) double {mustBeReal, mustBeFinite} = 0
     opts.m_dot (1,1) double {mustBeReal, mustBeFinite} = 0
     opts.v_rel_z (1,1) double {mustBeReal, mustBeFinite} = 0
 end
 
-cosTilt = cos(opts.phi)*cos(opts.theta);
+cPsi = cos(opts.psi);
+sPsi = sin(opts.psi);
+cTh = cos(opts.theta);
+sTh = sin(opts.theta);
+cPhi = cos(opts.phi);
+sPhi = sin(opts.phi);
+
+Rz = [cPsi, -sPsi, 0;
+      sPsi,  cPsi, 0;
+      0,     0,    1];
+Ry = [ cTh, 0, sTh;
+       0,   1, 0;
+      -sTh, 0, cTh];
+Rx = [1, 0,     0;
+      0, cPhi, -sPhi;
+      0, sPhi,  cPhi];
+R_BI = Rz*Ry*Rx;
+
+cosTilt = cPhi*cTh;
 b = cosTilt/p.m;
 
 a_z = b*T - p.g + d_z/p.m + (opts.m_dot*opts.v_rel_z)/p.m;
@@ -53,6 +73,7 @@ aux = struct( ...
     "F_net", F_net, ...
     "b", b, ...
     "T_hover_tilt", T_hover_tilt, ...
+    "R_BI", R_BI, ...
     "A", A, ...
     "B", B, ...
     "C", C, ...
