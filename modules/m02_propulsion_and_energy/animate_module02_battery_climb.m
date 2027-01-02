@@ -47,8 +47,9 @@ pal = struct( ...
 %% 2. Run Verified Simscape Stage B & Pure-R0 Pulsed-Climb Data
 data = loadVerifiedStageBData(scriptDir);
 
-fprintf("Loaded verified Stage B data: 1-RC cutoff = %.2f min (SoC = %.1f%%), Pure-R0 = %.2f min, Delta T = +%.1f C.\n", ...
-    data.simRC.t_end_min, 100*data.simRC.SoC(end), data.simR0.t_end_min, ...
+fprintf("Loaded verified Stage B data: 1-RC cutoff = %.2f min (SoC = %.1f%%, P_elec = %.1f W, I^2R0 = %.2f W), Pure-R0 = %.2f min, Delta T = +%.1f C.\n", ...
+    data.simRC.t_end_min, 100*data.simRC.SoC(end), data.simRC.P_elec(end), ...
+    data.simRC.P_joule_R0(end), data.simR0.t_end_min, ...
     data.simRC.T_pack(end) - data.simRC.T_pack(1));
 
 %% 3. Widescreen 16:9 Export + Dedicated 300 DPI Poster Plate
@@ -124,9 +125,10 @@ for k = 1:numFrames
     end
 end
 
-% Interpolate exact Simscape traces onto the 300 animation frames
-[tRCu, iaRC] = unique(simRC.t_s);
-[tR0u, iaR0] = unique(simR0.t_s);
+% Interpolate exact Simscape traces onto the 300 animation frames using "last"
+% so duplicate step timestamps resolve cleanly to post-step values.
+[tRCu, iaRC] = unique(simRC.t_s, "last");
+[tR0u, iaR0] = unique(simR0.t_s, "last");
 
 V_rc = interp1(tRCu, simRC.V_term(iaRC), tSimAnim, "linear", simRC.V_term(end));
 SoC_rc = interp1(tRCu, simRC.SoC(iaRC), tSimAnim, "linear", simRC.SoC(end));
@@ -134,6 +136,14 @@ T_rc = interp1(tRCu, simRC.T_pack(iaRC), tSimAnim, "linear", simRC.T_pack(end));
 P_elec = interp1(tRCu, simRC.P_elec(iaRC), tSimAnim, "linear", simRC.P_elec(end));
 P_joule = interp1(tRCu, simRC.P_joule_R0(iaRC), tSimAnim, "linear", simRC.P_joule_R0(end));
 V_r0_at_rc = interp1(tR0u, simR0.V_term(iaR0), tSimAnim, "linear", simR0.V_term(end));
+
+% Pin every cutoff-hold frame to the exact terminal Simscape sample so the
+% footer I^2*R0 readout matches the final climb-onset peak (~11.7 W).
+V_rc(isCutoffHold) = simRC.V_term(end);
+SoC_rc(isCutoffHold) = simRC.SoC(end);
+T_rc(isCutoffHold) = simRC.T_pack(end);
+P_elec(isCutoffHold) = simRC.P_elec(end);
+P_joule(isCutoffHold) = simRC.P_joule_R0(end);
 
 % Exact climb rate vc(t) & stylized 3D vertical altitude for clear visual climb
 vcAnim = zeros(1, numFrames);
@@ -318,7 +328,7 @@ fsAnnot  = 8.2 + fsBump;
 fsFooter = 8.8 + fsBump;
 
 tl = tiledlayout(fig, 2, 2, TileSpacing="compact", Padding="compact", ...
-    OuterPosition=[0.010, 0.068, 0.968, 0.880]);
+    OuterPosition=[0.012, 0.068, 0.950, 0.880]);
 
 sgHandle = sgtitle(fig, ...
     "Stage B Electro-Thermal Pulsed Climb ($0.90\;\mathrm{kg}$): $V_{\mathrm{term}}(t) = V_{\mathrm{oc}} - I R_0 - V_{\mathrm{RC}}$", ...
@@ -371,6 +381,14 @@ end
 hThermBadge = text(ax3d, 0.03, 0.97, "", Units="normalized", Interpreter="latex", ...
     FontSize=fsAnnot, Color=pal.black, VerticalAlignment="top", ...
     BackgroundColor="w", EdgeColor=pal.blue, LineWidth=0.8, Margin=3);
+
+% Sleek 1-line model-chain architecture pill at top-right of Panel (a)
+text(ax3d, 0.97, 0.97, ...
+    "Glauert Power $\rightarrow$ 1-RC Pack $\rightarrow$ Lumped Thermal", ...
+    Units="normalized", Interpreter="latex", FontSize=fsAnnot - 0.5, ...
+    Color=pal.charcoal, HorizontalAlignment="right", VerticalAlignment="top", ...
+    BackgroundColor=[0.965, 0.975, 0.990], EdgeColor=[0.74, 0.78, 0.84], ...
+    LineWidth=0.7, Margin=2.5);
 
 % Cutoff flash banner inside 3D stage (visible only during cutoff hold)
 hCutoffBanner3d = text(ax3d, 0.50, 0.10, ...
@@ -472,8 +490,10 @@ hLineJoule = plot(axT, NaN, NaN, "-", Color=pal.blue, LineWidth=1.9, ...
 hDotJoule = plot(axT, 0, data.P_joule(1), "s", MarkerSize=7, ...
     MarkerFaceColor=pal.blue, MarkerEdgeColor="w", LineWidth=1.1, HandleVisibility="off");
 ylabel(axT, "Joule Heat $I^2 R_0\;[\mathrm{W}]$", Interpreter="latex", FontSize=fsAxis);
-ylim(axT, [0, 12.5]);
+ylim(axT, [0, 13.5]);
+yticks(axT, 0:2:12);
 axT.YColor = pal.blue;
+axT.YAxis(2).TickLabelInterpreter = "latex";
 axT.TickDir = "out";
 
 yyaxis(axT, "left");
@@ -484,7 +504,27 @@ xlim(axT, [0, 3.85]);
 lgdT = legend(axT, [hLineTemp, hLineJoule], Orientation="horizontal", NumColumns=2, ...
     Interpreter="latex", FontSize=fsLegend, Box="on");
 lgdT.Location = "northoutside";
-set(axT, TickLabelInterpreter="latex", FontSize=fsTick, Box="on");
+set(axT, TickLabelInterpreter="latex", FontSize=fsTick, Box="on", TickDir="out");
+
+% Add compact horizontal Pack Glow Scale legend strip cleanly inside Panel (a)
+drawnow;
+ax3Pos = ax3d.Position;
+glowPos = [ax3Pos(1) + 0.03*ax3Pos(3), ax3Pos(2) + 0.775*ax3Pos(4), ...
+    0.34*ax3Pos(3), 0.028*ax3Pos(4)];
+axGlow = axes(fig, Position=glowPos);
+nGrad = 128;
+tGrad = linspace(25.0, 34.0, nGrad);
+rgbStrip = zeros(1, nGrad, 3);
+for j = 1:nGrad
+    rgbStrip(1, j, :) = thermalColor(tGrad(j), 25.0, 34.0);
+end
+image(axGlow, [25.0, 34.0], [0, 1], rgbStrip);
+set(axGlow, YTick=[], XTick=[25, 29, 34], ...
+    XTickLabel={"$25^\circ\mathrm{C}$", "$29^\circ\mathrm{C}$", "$34^\circ\mathrm{C}$"}, ...
+    TickLabelInterpreter="latex", FontSize=fsAnnot - 1.0, Box="on", ...
+    LineWidth=0.6, TickDir="out");
+title(axGlow, "Pack Glow Scale", Interpreter="latex", FontSize=fsAnnot - 0.6, ...
+    Color=pal.charcoal);
 
 g = struct( ...
     "sgHandle", sgHandle, "hFooter", hFooter, ...
@@ -676,30 +716,34 @@ axPv.GridAlpha = 0.22;
 pulseMin = [30, 50; 210, 230; 390, 410]/60;
 for pIdx = 1:3
     patch([pulseMin(pIdx, 1), pulseMin(pIdx, 2), pulseMin(pIdx, 2), pulseMin(pIdx, 1)], ...
-        [9.60, 9.60, 12.15, 12.15], [1.0, 0.93, 0.84], Parent=axPv, ...
+        [9.50, 9.50, 12.15, 12.15], [1.0, 0.93, 0.84], Parent=axPv, ...
         EdgeColor="none", FaceAlpha=0.65);
 end
 yline(axPv, data.bp.V_cutoff_pack, "--", Color=pal.vermillion, LineWidth=1.8);
-text(axPv, 0.12, 9.75, "9.90 V Safety Cutoff", FontName="Segoe UI", FontWeight="bold", ...
-    FontSize=8.8, Color=pal.vermillion);
+text(axPv, 0.12, 9.69, "9.90 V Safety Cutoff", FontName="Segoe UI", FontWeight="bold", ...
+    FontSize=8.6, Color=pal.vermillion);
 
 hVR0 = plot(axPv, NaN, NaN, "--", Color=pal.blue, LineWidth=2.4);
 hVRC = plot(axPv, NaN, NaN, "-", Color=pal.vermillion, LineWidth=3.0);
 hDotV = plot(axPv, 0, data.V_rc(1), "o", MarkerSize=9, ...
     MarkerFaceColor=pal.vermillion, MarkerEdgeColor="w", LineWidth=1.6);
 
-% Direct end-of-curve labels (no legend box clutter)
-hLblEndR0 = text(axPv, 6.45, 10.42, "Ideal R0 (6.5 min)", FontName="Segoe UI", ...
-    FontWeight="bold", FontSize=8.8, Color=pal.blue, HorizontalAlignment="right", ...
+% Direct end-of-curve labels with short pointer stems (zero curve overlap)
+hStemR0 = plot(axPv, [5.30, 5.30], [10.52, 10.18], "-", Color=pal.blue, ...
+    LineWidth=1.2, Visible="off");
+hLblEndR0 = text(axPv, 5.30, 10.65, "Ideal R0 (6.5 min)", FontName="Segoe UI", ...
+    FontWeight="bold", FontSize=8.6, Color=pal.blue, HorizontalAlignment="center", ...
     BackgroundColor="w", Margin=1.5, Visible="off");
-hLblEndRC = text(axPv, 3.65, 10.12, "Real 1-RC (3.5 min)", FontName="Segoe UI", ...
-    FontWeight="bold", FontSize=8.8, Color=pal.vermillion, HorizontalAlignment="left", ...
+hStemRC = plot(axPv, [3.50, 3.55], [9.90, 9.75], "-", Color=pal.vermillion, ...
+    LineWidth=1.2, Visible="off");
+hLblEndRC = text(axPv, 3.55, 9.69, "Real 1-RC (3.5 min)", FontName="Segoe UI", ...
+    FontWeight="bold", FontSize=8.6, Color=pal.vermillion, HorizontalAlignment="left", ...
     BackgroundColor="w", Margin=1.5, Visible="off");
 
 xlabel(axPv, "Flight Time [min]", FontName="Segoe UI", FontWeight="bold", FontSize=9.5);
 ylabel(axPv, "Battery [V]", FontName="Segoe UI", FontWeight="bold", FontSize=9.5);
 xlim(axPv, [0, 6.85]);
-ylim(axPv, [9.62, 12.12]);
+ylim(axPv, [9.52, 12.12]);
 set(axPv, FontName="Segoe UI", FontSize=9, Box="on", LineWidth=1.0);
 
 % Subtle safe-zone live status bar
@@ -769,7 +813,10 @@ try
         set(hDotV, XData=ts/60, YData=vrc);
 
         hLblEndRC.Visible = ternaryOnOff(isCut);
-        hLblEndR0.Visible = ternaryOnOff(data.tSimR0Reveal(k) >= 340);
+        hStemRC.Visible = ternaryOnOff(isCut);
+        showR0Lbl = data.tSimR0Reveal(k) >= 340;
+        hLblEndR0.Visible = ternaryOnOff(showR0Lbl);
+        hStemR0.Visible = ternaryOnOff(showR0Lbl);
         hCutPopV.Visible = ternaryOnOff(isCut && (mod(floor(data.tAnim(k)*6), 2) == 0 || k >= 285));
 
         hBadgeV.String = sprintf("t = %.2f min  |  SoC = %.1f%%  |  Joule Heat = %.1f W", ...
