@@ -1,0 +1,76 @@
+function bp = lipo_pack_params(opts)
+%LIPO_PACK_PARAMS Single-source-of-truth LiPo table & electro-thermal parameters.
+%   BP = DRONE.LIPO_PACK_PARAMS() returns the shared 3S 2.2 Ah LiPo pack
+%   parameter struct consumed identically by both +drone/simulate_lipo_discharge.m
+%   (ODE45) and modules/m02_propulsion_and_energy/quad_lipo_companion.slx
+%   (Simscape Battery Table-Based) to eliminate parameter drift.
+%
+%   BP = DRONE.LIPO_PACK_PARAMS(Name=Value) overrides any Stage A or Stage B
+%   pack parameter:
+%       n_series      - Series cells (default: 3)
+%       C_Ah          - Pack capacity [Ah] (default: 2.2)
+%       R0_cell       - Series internal resistance per cell [ohm] (default: 0.035)
+%       V_cutoff_cell - Minimum safe terminal voltage per cell [V] (default: 3.30)
+%       soc_min       - Minimum usable State of Charge [-] (default: 0.20)
+%       R1_cell       - Stage B 1-RC polarization resistance/cell [ohm] (default: 0.015)
+%       tau1          - Stage B 1-RC time constant [s] (default: 25)
+%       m_pack        - Pack mass [kg] (default: 0.19)
+%       cp_pack       - Specific heat capacity [J/(kg*K)] (default: 950)
+%       hA_conv       - Convective cooling conductance h*A [W/K] (default: 0.45)
+%       T_amb         - Ambient temperature [K] (default: 298.15 = 25 deg C)
+
+arguments
+    opts.n_series (1,1) double {mustBeInteger, mustBePositive} = 3
+    opts.C_Ah (1,1) double {mustBeReal, mustBeFinite, mustBePositive} = 2.2
+    opts.R0_cell (1,1) double {mustBeReal, mustBeFinite, mustBeNonnegative} = 0.035
+    opts.V_cutoff_cell (1,1) double {mustBeReal, mustBeFinite, mustBePositive} = 3.30
+    opts.soc_min (1,1) double {mustBeBetween(opts.soc_min, 0, 1)} = 0.20
+    opts.R1_cell (1,1) double {mustBeReal, mustBeFinite, mustBeNonnegative} = 0.015
+    opts.tau1 (1,1) double {mustBeReal, mustBeFinite, mustBePositive} = 25.0
+    opts.m_pack (1,1) double {mustBeReal, mustBeFinite, mustBePositive} = 0.19
+    opts.cp_pack (1,1) double {mustBeReal, mustBeFinite, mustBePositive} = 950.0
+    opts.hA_conv (1,1) double {mustBeReal, mustBeFinite, mustBePositive} = 0.45
+    opts.T_amb (1,1) double {mustBeReal, mustBeFinite, mustBePositive} = 298.15
+end
+
+% 11-point LiPo OCV table (0:0.1:1): 3.30 V empty -> 4.20 V full,
+% strictly monotonic with exact trapezoidal mean 3.7000 V/cell over [0.20, 1.00].
+soc_vec = 0:0.1:1;
+v_oc_cell = [3.300, 3.475, 3.560, 3.585, 3.605, 3.625, 3.650, 3.680, 3.730, 3.845, 4.200];
+
+% Derived pack-level tables for Simscape Battery (Table-Based)
+v_oc_pack = opts.n_series*v_oc_cell;
+R0_pack = opts.n_series*opts.R0_cell;
+R1_pack = opts.n_series*opts.R1_cell;
+R0_pack_vec = R0_pack*ones(size(soc_vec));
+R1_pack_vec = R1_pack*ones(size(soc_vec));
+tau1_vec = opts.tau1*ones(size(soc_vec));
+V_nom_pack = opts.n_series*3.70;
+V_cutoff_pack = opts.n_series*opts.V_cutoff_cell;
+C_th_pack = opts.m_pack*opts.cp_pack;
+
+bp = struct( ...
+    "soc_vec", soc_vec, ...
+    "v_oc_cell", v_oc_cell, ...
+    "v_oc_pack", v_oc_pack, ...
+    "n_series", opts.n_series, ...
+    "C_Ah", opts.C_Ah, ...
+    "R0_cell", opts.R0_cell, ...
+    "R0_pack", R0_pack, ...
+    "R0_pack_vec", R0_pack_vec, ...
+    "V_nom_cell", 3.70, ...
+    "V_nom_pack", V_nom_pack, ...
+    "V_cutoff_cell", opts.V_cutoff_cell, ...
+    "V_cutoff_pack", V_cutoff_pack, ...
+    "soc_min", opts.soc_min, ...
+    "R1_cell", opts.R1_cell, ...
+    "R1_pack", R1_pack, ...
+    "R1_pack_vec", R1_pack_vec, ...
+    "tau1", opts.tau1, ...
+    "tau1_vec", tau1_vec, ...
+    "m_pack", opts.m_pack, ...
+    "cp_pack", opts.cp_pack, ...
+    "C_th_pack", C_th_pack, ...
+    "hA_conv", opts.hA_conv, ...
+    "T_amb", opts.T_amb);
+end
